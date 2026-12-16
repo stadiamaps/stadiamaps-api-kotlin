@@ -13,11 +13,10 @@ import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.TaskAction
 
 import org.yaml.snakeyaml.Yaml
-import org.yaml.snakeyaml.constructor.SafeConstructor
 
 plugins {
     kotlin("jvm")
-    id("org.openapi.generator") version "7.21.0"
+    id("org.openapi.generator") version "7.28.0"
     `maven-publish`
     signing
     id("org.jetbrains.dokka") version "1.9.20"
@@ -58,8 +57,7 @@ tasks.test {
     useJUnitPlatform()
 }
 
-// Bit of a hack because the generator can't download files at the time of this writing:
-// https://github.com/int128/gradle-swagger-generator-plugin/issues/167
+// Fetch a spec snapshot for manual review before regenerating the client.
 open class DownloadResource : DefaultTask() {
     @get:Input
     lateinit var sourceUrl: String
@@ -77,7 +75,7 @@ open class DownloadResource : DefaultTask() {
 
 tasks.register("downloadOpenAPISpec", DownloadResource::class.java) {
     sourceUrl = "https://api.stadiamaps.com/openapi.yaml"
-    target = File("openapi.yaml")
+    target = file("openapi.yaml")
 }
 
 tasks.register("patchOpenAPISpec") {
@@ -85,16 +83,12 @@ tasks.register("patchOpenAPISpec") {
         val openApiFile = file("openapi.yaml")
         val originalText = openApiFile.readText()
 
-        // We have to do some post-processing of the YAML spec here,
-        // because of https://github.com/OpenAPITools/openapi-generator/issues/18167.
-        // The way the Kotlin OpenAPI generator works for `oneOf` models,
-        // the result is a superset of all the properties of the
-
-        // Parse the document with SnakeYAML
+        // Keep each branch's required fields from leaking into the other branch
+        // of the generated Route200Response. See RELEASE.md and
+        // https://github.com/OpenAPITools/openapi-generator/issues/18167.
         val yaml = Yaml()
         val root = yaml.load<Map<String, Any>>(originalText)?.toMutableMap() ?: mutableMapOf()
 
-        // Remove the required Valhalla route response properties (trip in this case)
         val components = (root["components"] as? Map<*, *>)!!.toMutableMap()
         val schemas = (components["schemas"] as? Map<*, *>)!!.toMutableMap()
 
@@ -116,11 +110,6 @@ tasks.register("patchOpenAPISpec") {
 
 tasks.named("patchOpenAPISpec").configure {
     dependsOn("downloadOpenAPISpec")
-}
-
-tasks.named("openApiGenerate").configure {
-    // Temporarily commented out because the generator is so buggy.
-//    dependsOn("patchOpenAPISpec")
 }
 
 tasks.named<Jar>("sourcesJar").configure {
@@ -152,11 +141,13 @@ openApiGenerate {
     apiPackage.set("com.stadiamaps.api")
     packageName.set("com.stadiamaps.api")
     modelPackage.set("com.stadiamaps.api.models")
+    // Moshi needs a custom adapter for the scalar speedLimit oneOf. See RELEASE.md.
+    schemaMappings.put("speedLimit", "com.stadiamaps.api.models.SpeedLimit")
+    templateDir.set(file("templates").path)
     outputDir.set(generatedClientDir.toString())
 }
 
-// Comment this out if you do NOT want the code gen to run every time you build.
-// There is an HTTP cache by default, so it won't necessarily make a request every single build.
+// Generate from the checked-in snapshot so builds use the reviewed schema and patches.
 tasks.compileKotlin.configure {
     dependsOn(tasks.openApiGenerate)
 }

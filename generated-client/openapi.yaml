@@ -3914,6 +3914,9 @@ components:
         way_id:
           type: integer
           description: The OSM way ID associated with this edge.
+        speed_limit:
+          $ref: '#/components/schemas/speedLimit'
+          description: The speed limit in kilometers per hour, or zero if unknown.
     locateNode:
       allOf:
       - $ref: '#/components/schemas/coordinate'
@@ -6659,6 +6662,11 @@ components:
             items:
               $ref: '#/components/schemas/traceAttributesBaseResponse'
             description: Alternate paths, if any, that were not classified as the best match.
+    speedLimit:
+      oneOf:
+        - type: integer
+        - type: string
+          enum: [unlimited]
     traceEdge:
       type: object
       properties:
@@ -6813,7 +6821,7 @@ components:
         density:
           type: integer
         speed_limit:
-          type: integer
+          $ref: '#/components/schemas/speedLimit'
           description: The speed limit along the edge measured in `units`/hr. This may be either an integer or the string "unlimited" if speed limit data is available. If absent, there is no speed limit data available.
         truck_speed:
           type: integer

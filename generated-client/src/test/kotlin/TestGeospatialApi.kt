@@ -6,6 +6,7 @@ import com.stadiamaps.api.infrastructure.ApiClient
 import com.stadiamaps.api.models.Coordinate
 import com.stadiamaps.api.models.HeightRequest
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
@@ -47,7 +48,7 @@ internal class TestGeospatialApi {
 
         assertEquals(req.id, body.id)
         assertTrue(body.height!!.isNotEmpty(), "Expected at least one height")
-        assertTrue(body.height.first() > 0, "Expected the height to be greater than zero")
+        assertTrue(assertNotNull(body.height.first()) > 0, "Expected the height to be greater than zero")
     }
 
     @Test
