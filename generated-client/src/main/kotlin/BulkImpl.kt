@@ -31,6 +31,7 @@ abstract class BulkRequestFactory {
                     neighbourhood = query.neighbourhood,
                     borough = query.borough,
                     locality = query.locality,
+                    county = query.county,
                     region = query.region,
                     postalcode = query.postalcode,
                     country = query.country,
