@@ -5,6 +5,43 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Version 8.0.0 - 2026-12-17
+
+Generated from OpenAPI spec version 12.0.0.
+
+### Added
+
+- Standard routing adds `auto_pedestrian`,
+  which finds parking near the destination
+  and routes the final leg on foot.
+  Standard routes, optimized routes, and matrices now accept [linear cost factors](https://docs.stadiamaps.com/guides/getting-the-best-routes-with-valhalla-turn-by-turn-directions-apis/#linear-cost-factors)
+  to favor or discourage traversal of selected roads.
+- Routing adds Arabic (Saudi Arabia), Australian English, Hebrew, Korean,
+  Mongolian, Vietnamese, and Simplified Chinese instructions.
+  Route responses can include turn lanes, administrative crossings, and floor-level changes.
+- Isochrones now support a reverse parameter!
+- Matrix responses expose significantly more location-level detail than before.
+- Nearest Roads and Trace Attributes expose additional road
+  metadata, including numeric speed limits or `"unlimited"` when available.
+
+### Changed
+
+- The map-matching SDK now accepts fractional turn penalties.
+- Matrix responses now return `MatrixResponseWaypoint` objects instead of
+  `Coordinate` objects in `sources` and `targets`.
+- Detailed Nearest Roads responses now use the `EdgeUse` enum for
+  `HighwayClassification.use`. It replaces `HighwayClassification.Use` and
+  adds support for segment types such as cycle streets, ladders, and platforms.
+- Updated Kotlin to 2.3.21 and OkHttp to 5.5.1.
+
+### Fixed
+
+- Map matching now accepts one duration in seconds between each pair of
+  consecutive trace points, including fractional seconds. Pass these values
+  as a `List<BigDecimal>` in Kotlin or an array of numbers in JSON.
+- Routing serializes decimal costing options as JSON numbers and preserves
+  their precision.
+
 ## Version 7.2.0 - 2026-04-27
 
 ### Added

@@ -79,6 +79,8 @@ import java.util.concurrent.atomic.AtomicLong
     @JvmStatic
     {{^nonPublicApi}}{{#explicitApi}}public {{/explicitApi}}{{/nonPublicApi}}val moshiBuilder: Moshi.Builder = Moshi.Builder()
         .add(com.stadiamaps.api.models.SpeedLimit::class.java, com.stadiamaps.api.models.SpeedLimitAdapter.nullSafe())
+        .add(com.stadiamaps.api.models.LinearCostFactorAdapter)
+        .add(com.stadiamaps.api.models.LocateEdgeLevel::class.java, com.stadiamaps.api.models.LocateEdgeLevelAdapter.nullSafe())
         .add(OffsetDateTimeAdapter())
         {{#kotlinx-datetime}}
         .add(InstantAdapter())

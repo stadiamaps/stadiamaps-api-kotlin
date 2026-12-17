@@ -4,6 +4,7 @@ import com.stadiamaps.api.infrastructure.ApiClient
 import com.stadiamaps.api.models.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import retrofit2.Response
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -38,7 +39,7 @@ internal class TestRoutingApi {
             language = RoutingLanguages.enMinusGB
         )
         val res = service.route(req).execute()
-        val body = res.body() ?: fail("Request failed: ${res.errorBody()}")
+        val body = res.requireBody()
 
         assertEquals(req.id, body.id)
         // We know that the format is Valhalla, so we get a bit lazy with non-null assertions
@@ -63,7 +64,7 @@ internal class TestRoutingApi {
             language = RoutingLanguages.enMinusGB
         )
         val res = service.route(req).execute()
-        val body = res.body() ?: fail("Request failed: ${res.errorBody()}")
+        val body = res.requireBody()
 
         assertEquals(Route200Response.Code.Ok, body.code)
         // We know that the format is OSRM, so we get a bit lazy with non-null assertions
@@ -88,7 +89,7 @@ internal class TestRoutingApi {
             alternates = 1
         )
         val res = service.route(req).execute()
-        val body = res.body() ?: fail("Request failed: ${res.errorBody()}")
+        val body = res.requireBody()
 
         assertEquals(req.id, body.id)
         // We know that the format is Valhalla, so we get a bit lazy with non-null assertions
@@ -112,7 +113,7 @@ internal class TestRoutingApi {
             elevationInterval = 30f,
         )
         val res = service.route(req).execute()
-        val body = res.body() ?: fail("Request failed: ${res.errorBody()}")
+        val body = res.requireBody()
 
         assertEquals(req.id, body.id)
         // We know that the format is Valhalla, so we get a bit lazy with non-null assertions
@@ -141,7 +142,7 @@ internal class TestRoutingApi {
             language = RoutingLanguages.enMinusGB
         )
         val res = service.route(req).execute()
-        val body = res.body() ?: fail("Request failed: ${res.errorBody()}")
+        val body = res.requireBody()
 
         assertEquals(req.id, body.id)
         // We know that the format is Valhalla, so we get a bit lazy with non-null assertions
@@ -162,7 +163,7 @@ internal class TestRoutingApi {
             language = RoutingLanguages.enMinusGB
         )
         val res = service.optimizedRoute(req).execute()
-        val body = res.body() ?: fail("Request failed: ${res.errorBody()}")
+        val body = res.requireBody()
 
         assertEquals(req.id, body.id)
         // We know that the format is Valhalla, so we get a bit lazy with non-null assertions
@@ -181,7 +182,7 @@ internal class TestRoutingApi {
             costingOptions = costingOptions,
         )
         val res = service.timeDistanceMatrix(req).execute()
-        val body = res.body() ?: fail("Request failed: ${res.errorBody()}")
+        val body = res.requireBody()
 
         assertEquals(req.id, body.id)
         assertEquals(req.sources.count(), body.sources.count())
@@ -194,7 +195,7 @@ internal class TestRoutingApi {
     fun testNearestRoads() {
         val req = NearestRoadsRequest(locations = listOf(locationA, locationB, locationC))
         val res = service.nearestRoads(req).execute()
-        val body = res.body() ?: fail("Request failed: ${res.errorBody()}")
+        val body = res.requireBody()
 
         assertEquals(3, body.count())
         assertTrue(body.first().edges!!.isNotEmpty())
@@ -210,7 +211,7 @@ internal class TestRoutingApi {
             polygons = true,
         )
         val res = service.isochrone(req).execute()
-        val body = res.body() ?: fail("Request failed: ${res.errorBody()}")
+        val body = res.requireBody()
 
         assertEquals(req.id, body.id)
         assertTrue(body.features.isNotEmpty())
@@ -228,7 +229,7 @@ internal class TestRoutingApi {
             linearReferences = true,
         )
         val res = service.mapMatch(req).execute()
-        val body = res.body() ?: fail("Request failed: ${res.errorBody()}")
+        val body = res.requireBody()
 
         assertEquals(req.id, body.id)
         // We know that the format is Valhalla, so we get a bit lazy with non-null assertions
@@ -249,7 +250,7 @@ internal class TestRoutingApi {
             units = DistanceUnit.mi
         )
         val res = service.traceAttributes(req).execute()
-        val body = res.body() ?: fail("Request failed: ${res.errorBody()}")
+        val body = res.requireBody()
 
         assertEquals(req.id, body.id)
         assertEquals(RoutingLongUnits.miles, body.units)
@@ -259,3 +260,6 @@ internal class TestRoutingApi {
         assertTrue((body.shape?.count() ?: 0) > 1)
     }
 }
+
+private fun <T> Response<T>.requireBody(): T = body()
+    ?: fail("Request failed (HTTP ${code()}): ${errorBody()?.use { it.string() } ?: "empty body"}")

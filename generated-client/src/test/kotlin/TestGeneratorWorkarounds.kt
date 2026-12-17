@@ -33,7 +33,9 @@ internal class TestGeneratorWorkarounds {
             moshi.adapter(Route200Response::class.java).fromJson(
                 """
                 {"trip":{"status":0,"status_message":"Found route","units":"kilometers","language":"en-US",
-                "locations":[],"legs":[],"summary":{"time":0,"length":0,"min_lat":0,"min_lon":0,"max_lat":0,"max_lon":0}}}
+                "locations":[],"legs":[],"summary":{"time":134.758,"length":0.302,"cost":1225.724,"min_lat":59.436744,
+                "min_lon":24.742779,"max_lat":59.437304,"max_lon":24.746969,"has_time_restrictions":true,
+                "has_toll":false,"has_highway":false,"has_ferry":false}}}
                 """.trimIndent()
             )
         )

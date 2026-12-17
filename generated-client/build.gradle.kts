@@ -3,10 +3,14 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath("org.yaml:snakeyaml:2.0")
+        classpath("org.yaml:snakeyaml:2.7")
+        // Override the generator's build-only dependencies until it ships the security fixes.
+        classpath("com.github.jknack:handlebars:4.6.1") // GHSA-r4gv-qr8j-p3pg
+        classpath("com.google.guava:guava:33.8.0-jre") // GHSA-xxph-c9ww-hj94
     }
 }
 
+import groovy.json.JsonOutput
 import org.gradle.api.DefaultTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.OutputFile
@@ -25,6 +29,8 @@ plugins {
 
 val stagingDir = layout.buildDirectory.dir("staging-deploy").get()
 val generatedClientDir = layout.buildDirectory.dir("generated").get()
+val openApiSnapshot = layout.projectDirectory.file("openapi.yaml")
+val patchedOpenApiSpec = layout.buildDirectory.file("openapi/openapi.json")
 
 repositories {
     mavenCentral()
@@ -37,7 +43,7 @@ dependencies {
     val moshiVersion = "1.15.2"
     implementation("com.squareup.moshi:moshi-kotlin:$moshiVersion")
     implementation("com.squareup.moshi:moshi-adapters:$moshiVersion")
-    implementation("com.squareup.okhttp3:logging-interceptor:5.3.2")
+    implementation("com.squareup.okhttp3:logging-interceptor:5.5.1")
     implementation("com.squareup.retrofit2:retrofit:$retrofitVersion")
     implementation("com.squareup.retrofit2:converter-moshi:$retrofitVersion")
     implementation("com.squareup.retrofit2:converter-scalars:$retrofitVersion")
@@ -74,42 +80,38 @@ open class DownloadResource : DefaultTask() {
 }
 
 tasks.register("downloadOpenAPISpec", DownloadResource::class.java) {
-    sourceUrl = "https://api.stadiamaps.com/openapi.yaml"
-    target = file("openapi.yaml")
+    sourceUrl = providers.gradleProperty("openApiSpecUrl").getOrElse("https://api.stadiamaps.com/openapi.yaml")
+    target = openApiSnapshot.asFile
 }
 
 tasks.register("patchOpenAPISpec") {
+    inputs.file(openApiSnapshot)
+    outputs.file(patchedOpenApiSpec)
+
     doLast {
-        val openApiFile = file("openapi.yaml")
-        val originalText = openApiFile.readText()
-
-        // Keep each branch's required fields from leaking into the other branch
-        // of the generated Route200Response. See RELEASE.md and
-        // https://github.com/OpenAPITools/openapi-generator/issues/18167.
+        // The current Moshi generator merges oneOf branches, including branch-specific requirements.
+        // Relax the top-level fields of each branch only in the generator input. See RELEASE.md.
         val yaml = Yaml()
-        val root = yaml.load<Map<String, Any>>(originalText)?.toMutableMap() ?: mutableMapOf()
+        @Suppress("UNCHECKED_CAST")
+        fun schemaObject(value: Any?) = value as MutableMap<String, Any>
 
-        val components = (root["components"] as? Map<*, *>)!!.toMutableMap()
-        val schemas = (components["schemas"] as? Map<*, *>)!!.toMutableMap()
+        val spec = yaml.load<MutableMap<String, Any>>(openApiSnapshot.asFile.readText())
+        val components = schemaObject(spec.getValue("components"))
+        val schemas = schemaObject(components.getValue("schemas"))
 
-        val routeResponse = (schemas["routeResponse"] as? Map<*, *>)!!.toMutableMap()
-        routeResponse.remove("required")
-        schemas["routeResponse"] = routeResponse
+        schemaObject(schemas.getValue("routeResponse")).remove("required")
+        schemaObject(schemas.getValue("osrmBaseApiResponse")).remove("required")
 
-        val osrmBaseApiResponse = (schemas["osrmBaseApiResponse"] as? Map<*, *>)!!.toMutableMap()
-        osrmBaseApiResponse.remove("required")
-        schemas["osrmBaseApiResponse"] = osrmBaseApiResponse
+        val osrmMapMatchResponse = schemaObject(schemas.getValue("osrmMapMatchResponse"))
+        val osrmMapMatchParts = osrmMapMatchResponse.getValue("allOf") as List<*>
+        for (part in osrmMapMatchParts) {
+            schemaObject(part).remove("required")
+        }
 
-        components["schemas"] = schemas
-        root["components"] = components
-
-        openApiFile.writeText(yaml.dump(root))
-
+        val output = patchedOpenApiSpec.get().asFile
+        output.parentFile.mkdirs()
+        output.writeText(JsonOutput.toJson(spec))
     }
-}
-
-tasks.named("patchOpenAPISpec").configure {
-    dependsOn("downloadOpenAPISpec")
 }
 
 tasks.named<Jar>("sourcesJar").configure {
@@ -137,14 +139,20 @@ openApiGenerate {
     generatorName.set("kotlin")
     library.set("jvm-retrofit2")
     groupId.set("com.stadiamaps")
-    inputSpec.set(file("openapi.yaml").path)
+    inputSpec.set(patchedOpenApiSpec)
     apiPackage.set("com.stadiamaps.api")
     packageName.set("com.stadiamaps.api")
     modelPackage.set("com.stadiamaps.api.models")
     // Moshi needs a custom adapter for the scalar speedLimit oneOf. See RELEASE.md.
     schemaMappings.put("speedLimit", "com.stadiamaps.api.models.SpeedLimit")
+    schemaMappings.put("linearCostFactors_inner", "com.stadiamaps.api.models.LinearCostFactor")
+    schemaMappings.put("locateEdgeInfo_levels_inner", "com.stadiamaps.api.models.LocateEdgeLevel")
     templateDir.set(file("templates").path)
     outputDir.set(generatedClientDir.toString())
+}
+
+tasks.openApiGenerate.configure {
+    dependsOn("patchOpenAPISpec")
 }
 
 // Generate from the checked-in snapshot so builds use the reviewed schema and patches.
@@ -178,7 +186,7 @@ publishing {
         create<MavenPublication>("publication") {
             groupId = "com.stadiamaps"
             artifactId = "api"
-            version = "7.2.0"
+            version = "8.0.0"
 
             from(components["java"])
 
